@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sample Dataset (HTML)</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--muted:#9aa4b2;--accent:#ef4444}
+    body{font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,Helvetica,Arial; margin:0; padding:24px; background:linear-gradient(180deg,#071025 0%, #071827 100%); color:#e6eef6}
+    .wrap{max-width:1100px;margin:0 auto}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:16px; border-radius:12px; box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+    .controls{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+    input[type=search]{padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit;min-width:220px}
+    button{padding:10px 12px;border-radius:8px;border:none;background:var(--accent);color:white;cursor:pointer}
+    table{width:100%;border-collapse:collapse;margin-top:8px}
+    th,td{padding:10px 12px;text-align:left;font-size:14px;border-bottom:1px solid rgba(255,255,255,0.03)}
+    th{cursor:pointer;user-select:none;background:rgba(255,255,255,0.01)}
+    tr:hover td{background:rgba(255,255,255,0.01)}
+    .muted{color:var(--muted);font-size:13px}
+    .small{font-size:12px}
+    .page-controls{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:12px}
+    @media (max-width:700px){th:nth-child(4),td:nth-child(4),th:nth-child(6),td:nth-child(6){display:none}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Sample Dataset — Students</h1>
+        <p class="lead">Interactive HTML dataset with search, sort, pagination and CSV export.</p>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="controls">
+        <input id="q" type="search" placeholder="Search (name, city, course, etc.)">
+        <select id="rowsPerPage">
+          <option value="5">5 rows/page</option>
+          <option value="8" selected>8 rows/page</option>
+          <option value="12">12 rows/page</option>
+        </select>
+        <button id="export">Export CSV</button>
+        <button id="addRow">Add random row</button>
+        <div style="margin-left:auto" class="muted">Click any column header to sort ▲▼</div>
+      </div>
+
+      <div id="tableWrap">
+        <table id="dataTable" aria-label="dataset">
+          <thead>
+            <tr>
+              <th data-key="id">ID</th>
+              <th data-key="name">Name</th>
+              <th data-key="age">Age</th>
+              <th data-key="city">City</th>
+              <th data-key="course">Course</th>
+              <th data-key="cgpa">CGPA</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="page-controls">
+        <div class="muted" id="summary"></div>
+        <div>
+          <button id="prev">Prev</button>
+          <button id="next">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Sample dataset (feel free to edit)
+    const data = [
+      {id:1,name:'Aarav Sharma',age:22,city:'Delhi',course:'CSE (AI/ML)',cgpa:8.1},
+      {id:2,name:'Ananya Gupta',age:23,city:'Mumbai',course:'CSE (Security)',cgpa:7.9},
+      {id:3,name:'Vikram Singh',age:24,city:'Chandigarh',course:'CSE (AI/ML)',cgpa:7.2},
+      {id:4,name:'Priya Patel',age:21,city:'Ahmedabad',course:'CSE (Networks)',cgpa:8.5},
+      {id:5,name:'Rohan Kumar',age:22,city:'Bengaluru',course:'CSE (AI/ML)',cgpa:8.0},
+      {id:6,name:'Sakshi Verma',age:23,city:'Lucknow',course:'CSE (Security)',cgpa:7.6},
+      {id:7,name:'Karan Mehta',age:25,city:'Pune',course:'CSE (Cloud)',cgpa:7.8},
+      {id:8,name:'Neha Reddy',age:22,city:'Hyderabad',course:'CSE (AI/ML)',cgpa:8.3},
+      {id:9,name:'Mohit Yadav',age:24,city:'Faridabad',course:'CSE (Networks)',cgpa:7.4},
+      {id:10,name:'Isha Kapoor',age:21,city:'Chennai',course:'CSE (AI/ML)',cgpa:8.2},
+      {id:11,name:'Tarun Joshi',age:23,city:'Dehradun',course:'CSE (Security)',cgpa:7.1},
+      {id:12,name:'Meera Nair',age:22,city:'Kochi',course:'CSE (AI/ML)',cgpa:8.4}
+    ];
+
+    // State
+    let filtered = [...data];
+    let sortKey = null; let sortDir = 1;
+    let page = 0; const tbody = document.querySelector('tbody');
+
+    const rowsPerPageEl = document.getElementById('rowsPerPage');
+    const qEl = document.getElementById('q');
+
+    function render(){
+      const rowsPerPage = parseInt(rowsPerPageEl.value,10);
+      const start = page * rowsPerPage;
+      const pageData = filtered.slice(start, start + rowsPerPage);
+
+      tbody.innerHTML = '';
+      for(const r of pageData){
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="small">${r.id}</td>
+          <td>${escapeHtml(r.name)}</td>
+          <td class="small">${r.age}</td>
+          <td>${escapeHtml(r.city)}</td>
+          <td>${escapeHtml(r.course)}</td>
+          <td class="small">${r.cgpa.toFixed(2)}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+      document.getElementById('summary').textContent = `Showing ${Math.min(filtered.length, start+1)}–${Math.min(filtered.length, start+rowsPerPage)} of ${filtered.length} rows`;
+    }
+
+    function escapeHtml(str){ return String(str).replace(/[&<>\"]+/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]||c)); }
+
+    function applyFilter(){
+      const q = qEl.value.trim().toLowerCase();
+      if(!q){ filtered = [...data]; }
+      else{
+        filtered = data.filter(r=> Object.values(r).some(v=> String(v).toLowerCase().includes(q)) );
+      }
+      // reset page
+      page = 0; render();
+    }
+
+    // Sorting
+    document.querySelectorAll('th[data-key]').forEach(th=>{
+      th.addEventListener('click', ()=>{
+        const key = th.dataset.key;
+        if(sortKey === key) sortDir = -sortDir; else { sortKey = key; sortDir = 1; }
+        filtered.sort((a,b)=>{
+          const va = a[key], vb = b[key];
+          if(typeof va === 'number' && typeof vb === 'number') return (va-vb)*sortDir;
+          return String(va).localeCompare(String(vb))*sortDir;
+        });
+        render();
+      });
+    });
+
+    // Pagination
+    document.getElementById('prev').addEventListener('click', ()=>{ if(page>0) page--; render(); });
+    document.getElementById('next').addEventListener('click', ()=>{
+      const rowsPerPage = parseInt(rowsPerPageEl.value,10);
+      if((page+1)*rowsPerPage < filtered.length) page++; render();
+    });
+
+    rowsPerPageEl.addEventListener('change', ()=>{ page=0; render(); });
+    qEl.addEventListener('input', ()=>{ applyFilter(); });
+
+    // Export CSV
+    document.getElementById('export').addEventListener('click', ()=>{
+      const rows = filtered;
+      if(rows.length===0){ alert('No rows to export'); return; }
+      const cols = ['id','name','age','city','course','cgpa'];
+      const header = cols.join(',') + '\n';
+      const body = rows.map(r=> cols.map(c=> '"'+String(r[c]).replace(/"/g,'""')+'"').join(',')).join('\n');
+      const csv = header + body;
+      const blob = new Blob([csv],{type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'dataset.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    // Add random row (for demo)
+    document.getElementById('addRow').addEventListener('click', ()=>{
+      const id = data.length ? Math.max(...data.map(d=>d.id))+1 : 1;
+      const names = ['Sana','Rajat','Devika','Arjun','Lalit','Pooja','Yash'];
+      const cities = ['Varanasi','Indore','Surat','Bhopal','Raipur'];
+      const courses = ['CSE (AI/ML)','CSE (Security)','CSE (Cloud)','CSE (Networks)'];
+      const row = { id, name: names[Math.floor(Math.random()*names.length)]+' '+['Sharma','Khan','Das','Agarwal'][Math.floor(Math.random()*4)], age: 20+Math.floor(Math.random()*6), city: cities[Math.floor(Math.random()*cities.length)], course: courses[Math.floor(Math.random()*courses.length)], cgpa: (6+Math.random()*2.5).toFixed(2)*1 };
+      data.push(row); applyFilter();
+    });
+
+    // initial render
+    applyFilter();
+  </script>
+</body>
+</html>
